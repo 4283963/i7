@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>光刻机时序数据分析系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            color: #e0e0e0;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #00d4ff, #7c3aed, #f472b6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header p {
+            color: #9ca3af;
+            font-size: 14px;
+        }
+
+        .control-panel {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .control-group label {
+            font-size: 12px;
+            color: #9ca3af;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .control-group select,
+        .control-group input {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            min-width: 120px;
+        }
+
+        .control-group select:focus,
+        .control-group input:focus {
+            outline: none;
+            border-color: #00d4ff;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #00d4ff, #7c3aed);
+            border: none;
+            color: white;
+            padding: 10px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(0, 212, 255, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status-bar {
+            display: flex;
+            gap: 20px;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #9ca3af;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #22c55e;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .charts-container {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        .chart-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .chart-title {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #e0e0e0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .chart-title::before {
+            content: '';
+            width: 4px;
+            height: 20px;
+            background: linear-gradient(180deg, #00d4ff, #7c3aed);
+            border-radius: 2px;
+        }
+
+        .chart {
+            width: 100%;
+            height: 500px;
+        }
+
+        .heatmap-container {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        @media (min-width: 1400px) {
+            .charts-container {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 200px;
+            font-size: 16px;
+            color: #9ca3af;
+        }
+
+        .spinner {
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top: 3px solid #00d4ff;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin-right: 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .alert-panel {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+
+        .alert-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(239, 68, 68, 0.2);
+        }
+
+        .alert-item:last-child {
+            border-bottom: none;
+        }
+
+        .alert-factor {
+            color: #fca5a5;
+            font-weight: 600;
+        }
+
+        .alert-value {
+            color: #f87171;
+            font-family: 'Courier New', monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔬 光刻机时序数据关联分析系统</h1>
+        <p>Lithography Machine Time Series Correlation Analysis Platform</p>
+    </div>
+
+    <div class="control-panel">
+        <div class="controls">
+            <div class="control-group">
+                <label>数据点数量</label>
+                <select id="dataPoints">
+                    <option value="1000">1,000 点</option>
+                    <option value="5000" selected>5,000 点</option>
+                    <option value="10000">10,000 点</option>
+                    <option value="30000">30,000 点</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label>滑动窗口大小</label>
+                <select id="windowSize">
+                    <option value="50">50</option>
+                    <option value="100" selected>100</option>
+                    <option value="200">200</option>
+                    <option value="500">500</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label>滑动步长</label>
+                <select id="stepSize">
+                    <option value="10">10</option>
+                    <option value="50" selected>50</option>
+                    <option value="100">100</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label>最大滞后</label>
+                <select id="maxLag">
+                    <option value="5">5</option>
+                    <option value="10" selected>10</option>
+                    <option value="20">20</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label>预测时长</label>
+                <select id="predictHours">
+                    <option value="1">1 小时</option>
+                    <option value="2" selected>2 小时</option>
+                    <option value="4">4 小时</option>
+                    <option value="8">8 小时</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label>安全阈值</label>
+                <input type="number" id="alertThreshold" value="3.0" step="0.1" min="0" style="width: 80px;">
+            </div>
+            <div class="control-group">
+                <label>&nbsp;</label>
+                <button class="btn" id="analyzeBtn" onclick="runAnalysis()">🚀 开始分析</button>
+            </div>
+            <div class="control-group">
+                <label>&nbsp;</label>
+                <button class="btn" id="predictBtn" onclick="runPrediction()" style="background: linear-gradient(135deg, #ef4444, #f97316);">🔮 衰减预测</button>
+            </div>
+        </div>
+        <div class="status-bar">
+            <div class="status-item">
+                <span class="status-dot"></span>
+                <span id="statusText">系统就绪</span>
+            </div>
+            <div class="status-item">
+                <span>📊 数据点数: <strong id="dataCount">0</strong></span>
+            </div>
+            <div class="status-item">
+                <span>⏱️ 处理耗时: <strong id="processTime">0ms</strong></span>
+            </div>
+        </div>
+        <div class="alert-panel" id="alertPanel" style="display: none;">
+            <div class="chart-title" style="margin-bottom: 10px;">⚠️ 光路衰减风险因子检测</div>
+            <div id="alertContent"></div>
+        </div>
+        <div class="alert-panel" id="predictionAlertPanel" style="display: none; background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.5);">
+            <div class="chart-title" style="margin-bottom: 10px; color: #fca5a5;">
+                🚨 <span id="predictionAlertTitle">光路衰减趋势预警</span>
+            </div>
+            <div id="predictionAlertContent"></div>
+            <div style="margin-top: 10px;">
+                <button class="btn" onclick="clearPredictionAlert()" style="background: linear-gradient(135deg, #6b7280, #4b5563); font-size: 12px; padding: 6px 16px;">清除预警</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="charts-container">
+        <div class="chart-card">
+            <div class="chart-title">时序交叉相关性热力图 (Sliding Window Cross-Correlation Heatmap)</div>
+            <div id="heatmapChart" class="chart"></div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-title">散点矩阵图 (Scatter Matrix)</div>
+            <div id="scatterMatrix" class="chart"></div>
+        </div>
+    </div>
+
+    <div class="chart-card" style="margin-top: 20px;">
+        <div class="chart-title">因子相关性矩阵 (Correlation Matrix)</div>
+        <div id="corrMatrix" class="chart"></div>
+    </div>
+
+    <div class="chart-card" style="margin-top: 20px;">
+        <div class="chart-title">时序趋势图 (Time Series Trends)</div>
+        <div id="trendChart" class="chart"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000';
+        let heatmapChart, scatterChart, corrChart, trendChart;
+        let sseEventSource = null;
+        let currentPredictionData = null;
+
+        const FACTORS = [
+            'laser_power', 'lens_temp', 'chamber_pressure',
+            'exposure_uniformity', 'mirror_alignment', 'air_flow'
+        ];
+
+        const FACTOR_NAMES = {
+            'laser_power': '激光器功率',
+            'lens_temp': '透镜温度',
+            'chamber_pressure': '腔体气压',
+            'exposure_uniformity': '曝光不均匀度',
+            'mirror_alignment': '反射镜校准',
+            'air_flow': '气流速度'
+        };
+
+        const COLORS = ['#00d4ff', '#7c3aed', '#f472b6', '#f59e0b', '#22c55e', '#ef4444'];
+
+        function initCharts() {
+            heatmapChart = echarts.init(document.getElementById('heatmapChart'));
+            scatterChart = echarts.init(document.getElementById('scatterMatrix'));
+            corrChart = echarts.init(document.getElementById('corrMatrix'));
+            trendChart = echarts.init(document.getElementById('trendChart'));
+
+            window.addEventListener('resize', () => {
+                heatmapChart.resize();
+                scatterChart.resize();
+                corrChart.resize();
+                trendChart.resize();
+            });
+        }
+
+        function setLoading(show) {
+            const btn = document.getElementById('analyzeBtn');
+            btn.disabled = show;
+            btn.innerHTML = show ? '⏳ 分析中...' : '🚀 开始分析';
+            document.getElementById('statusText').textContent = show ? '正在进行数据分析...' : '系统就绪';
+        }
+
+        async function runAnalysis() {
+            setLoading(true);
+            const startTime = performance.now();
+
+            try {
+                const params = {
+                    n_points: parseInt(document.getElementById('dataPoints').value),
+                    window_size: parseInt(document.getElementById('windowSize').value),
+                    step_size: parseInt(document.getElementById('stepSize').value),
+                    max_lag: parseInt(document.getElementById('maxLag').value)
+                };
+
+                const response = await fetch(`${API_BASE}/analyze`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(params)
+                });
+
+                if (!response.ok) throw new Error('Server error');
+                const data = await response.json();
+
+                const processTime = (performance.now() - startTime).toFixed(0);
+                document.getElementById('dataCount').textContent = params.n_points.toLocaleString();
+                document.getElementById('processTime').textContent = processTime + 'ms';
+
+                renderHeatmap(data.sliding_correlations);
+                renderScatterMatrix(data.correlation_matrix, data.factors);
+                renderCorrelationMatrix(data.correlation_matrix, data.factors);
+                renderTrendChart(data.time_series);
+                renderAlerts(data.risk_factors);
+
+                document.getElementById('statusText').textContent = '分析完成';
+            } catch (error) {
+                console.error('Analysis failed:', error);
+                alert('分析失败: ' + error.message);
+                document.getElementById('statusText').textContent = '分析失败';
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function renderHeatmap(corrData) {
+            const windows = corrData.windows;
+            const correlations = corrData.correlations;
+
+            const pairs = [];
+            const pairSet = new Set();
+
+            for (let i = 0; i < FACTORS.length; i++) {
+                for (let j = i + 1; j < FACTORS.length; j++) {
+                    const pair = `${FACTORS[i]}_${FACTORS[j]}`;
+                    pairs.push(pair);
+                    pairSet.add(pair);
+                }
+            }
+
+            const heatmapData = [];
+            let maxAbsCorr = 0;
+
+            windows.forEach((windowIdx, wi) => {
+                const corr = correlations[wi];
+                if (corr) {
+                    pairs.forEach((pair, pi) => {
+                        const val = corr[pair] || 0;
+                        heatmapData.push([wi, pi, val]);
+                        maxAbsCorr = Math.max(maxAbsCorr, Math.abs(val));
+                    });
+                }
+            });
+
+            const option = {
+                tooltip: {
+                    position: 'top',
+                    formatter: function (params) {
+                        const pair = pairs[params.data[1]];
+                        const [f1, f2] = pair.split('_');
+                        return `窗口: ${params.data[0]}<br/>
+                                ${FACTOR_NAMES[f1]} × ${FACTOR_NAMES[f2]}<br/>
+                                相关系数: <strong>${params.data[2].toFixed(4)}</strong>`;
+                    }
+                },
+                grid: {
+                    left: '18%',
+                    right: '5%',
+                    bottom: '15%',
+                    top: '5%'
+                },
+                xAxis: {
+                    type: 'category',
+                    data: windows,
+                    splitArea: { show: true },
+                    axisLabel: {
+                        color: '#9ca3af',
+                        rotate: 45,
+                        fontSize: 10
+                    },
+                    name: '时间窗口',
+                    nameTextStyle: { color: '#9ca3af' }
+                },
+                yAxis: {
+                    type: 'category',
+                    data: pairs.map(p => {
+                        const [f1, f2] = p.split('_');
+                        return `${FACTOR_NAMES[f1]}×${FACTOR_NAMES[f2]}`;
+                    }),
+                    splitArea: { show: true },
+                    axisLabel: {
+                        color: '#9ca3af',
+                        fontSize: 11
+                    }
+                },
+                visualMap: {
+                    min: -1,
+                    max: 1,
+                    calculable: true,
+                    orient: 'horizontal',
+                    left: 'center',
+                    bottom: '0%',
+                    text: ['强正相关', '强负相关'],
+                    textStyle: { color: '#9ca3af' },
+                    inRange: {
+                        color: ['#3b82f6', '#1e293b', '#ef4444']
+                    }
+                },
+                series: [{
+                    name: '交叉相关性',
+                    type: 'heatmap',
+                    data: heatmapData,
+                    label: { show: false },
+                    emphasis: {
+                        itemStyle: {
+                            shadowBlur: 10,
+                            shadowColor: 'rgba(0, 0, 0, 0.5)'
+                        }
+                    }
+                }]
+            };
+
+            heatmapChart.setOption(option);
+        }
+
+        function renderScatterMatrix(corrMatrix, factors) {
+            const data = [];
+            const n = factors.length;
+
+            for (let i = 0; i < n; i++) {
+                for (let j = 0; j < n; j++) {
+                    const corr = corrMatrix[i][j];
+                    data.push([j, n - 1 - i, corr]);
+                }
+            }
+
+            const option = {
+                tooltip: {
+                    formatter: function (params) {
+                        const i = n - 1 - params.data[1];
+                        const j = params.data[0];
+                        return `${FACTOR_NAMES[factors[i]]} × ${FACTOR_NAMES[factors[j]]}<br/>
+                                相关系数: <strong>${params.data[2].toFixed(4)}</strong>`;
+                    }
+                },
+                grid: {
+                    left: '15%',
+                    right: '5%',
+                    bottom: '15%',
+                    top: '5%'
+                },
+                xAxis: {
+                    type: 'category',
+                    data: factors.map(f => FACTOR_NAMES[f]),
+                    axisLabel: {
+                        color: '#9ca3af',
+                        rotate: 30,
+                        fontSize: 11
+                    }
+                },
+                yAxis: {
+                    type: 'category',
+                    data: factors.slice().reverse().map(f => FACTOR_NAMES[f]),
+                    axisLabel: {
+                        color: '#9ca3af',
+                        fontSize: 11
+                    }
+                },
+                visualMap: {
+                    min: -1,
+                    max: 1,
+                    calculable: true,
+                    orient: 'horizontal',
+                    left: 'center',
+                    bottom: '0%',
+                    textStyle: { color: '#9ca3af' },
+                    inRange: {
+                        color: ['#3b82f6', '#1e293b', '#ef4444']
+                    }
+                },
+                series: [{
+                    type: 'scatter',
+                    symbolSize: function (val) {
+                        return Math.abs(val[2]) * 50 + 10;
+                    },
+                    data: data,
+                    label: {
+                        show: true,
+                        formatter: function (params) {
+                            return params.data[2].toFixed(2);
+                        },
+                        color: '#fff',
+                        fontSize: 10
+                    }
+                }]
+            };
+
+            scatterChart.setOption(option);
+        }
+
+        function renderCorrelationMatrix(corrMatrix, factors) {
+            const data = [];
+            const n = factors.length;
+
+            for (let i = 0; i < n; i++) {
+                for (let j = 0; j < n; j++) {
+                    data.push([j, i, corrMatrix[i][j]]);
+                }
+            }
+
+            const option = {
+                tooltip: {
+                    formatter: function (params) {
+                        return `${FACTOR_NAMES[factors[params.data[1]]]} × ${FACTOR_NAMES[factors[params.data[0]]]}<br/>
+                                相关系数: <strong>${params.data[2].toFixed(4)}</strong>`;
+                    }
+                },
+                grid: {
+                    left: '15%',
+                    right: '5%',
+                    bottom: '15%',
+                    top: '5%'
+                },
+                xAxis: {
+                    type: 'category',
+                    data: factors.map(f => FACTOR_NAMES[f]),
+                    axisLabel: {
+                        color: '#9ca3af',
+                        rotate: 30,
+                        fontSize: 11
+                    }
+                },
+                yAxis: {
+                    type: 'category',
+                    data: factors.map(f => FACTOR_NAMES[f]),
+                    axisLabel: {
+                        color: '#9ca3af',
+                        fontSize: 11
+                    }
+                },
+                visualMap: {
+                    min: -1,
+                    max: 1,
+                    calculable: true,
+                    orient: 'horizontal',
+                    left: 'center',
+                    bottom: '0%',
+                    textStyle: { color: '#9ca3af' },
+                    inRange: {
+                        color: ['#3b82f6', '#1e293b', '#ef4444']
+                    }
+                },
+                series: [{
+                    name: '相关性',
+                    type: 'heatmap',
+                    data: data,
+                    label: {
+                        show: true,
+                        formatter: function (params) {
+                            return params.data[2].toFixed(2);
+                        },
+                        color: '#fff',
+                        fontSize: 11
+                    },
+                    emphasis: {
+                        itemStyle: {
+                            shadowBlur: 10,
+                            shadowColor: 'rgba(0, 0, 0, 0.5)'
+                        }
+                    }
+                }]
+            };
+
+            corrChart.setOption(option);
+        }
+
+        function renderTrendChart(timeSeries) {
+            const series = [];
+            const samples = 500;
+            const step = Math.max(1, Math.floor(timeSeries.timestamp.length / samples));
+
+            const sampledTimestamps = timeSeries.timestamp.filter((_, i) => i % step === 0);
+
+            FACTORS.forEach((factor, idx) => {
+                const data = timeSeries[factor];
+                const sampled = data.filter((_, i) => i % step === 0);
+                const normalized = normalize(sampled);
+
+                series.push({
+                    name: FACTOR_NAMES[factor],
+                    type: 'line',
+                    data: normalized,
+                    smooth: true,
+                    lineStyle: {
+                        width: 2,
+                        color: COLORS[idx]
+                    },
+                    showSymbol: false
+                });
+            });
+
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: {
+                        type: 'cross'
+                    }
+                },
+                legend: {
+                    data: FACTORS.map(f => FACTOR_NAMES[f]),
+                    textStyle: { color: '#9ca3af' },
+                    top: 0
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    top: '15%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: sampledTimestamps.map((t, i) => `t=${i}`),
+                    axisLabel: { color: '#9ca3af' }
+                },
+                yAxis: {
+                    type: 'value',
+                    axisLabel: { color: '#9ca3af' },
+                    name: '标准化值',
+                    nameTextStyle: { color: '#9ca3af' }
+                },
+                series: series
+            };
+
+            trendChart.setOption(option);
+        }
+
+        function normalize(data) {
+            const min = Math.min(...data);
+            const max = Math.max(...data);
+            if (max === min) return data.map(() => 0);
+            return data.map(v => (v - min) / (max - min));
+        }
+
+        function renderAlerts(riskFactors) {
+            const panel = document.getElementById('alertPanel');
+            const content = document.getElementById('alertContent');
+
+            if (riskFactors && riskFactors.length > 0) {
+                panel.style.display = 'block';
+                content.innerHTML = riskFactors.map(r => `
+                    <div class="alert-item">
+                        <span class="alert-factor">${FACTOR_NAMES[r.factor] || r.factor}</span>
+                        <span class="alert-value">影响度: ${(r.impact * 100).toFixed(1)}% | p值: ${r.p_value.toFixed(4)}</span>
+                    </div>
+                `).join('');
+            } else {
+                panel.style.display = 'none';
+            }
+        }
+
+        initCharts();
+        connectSSE();
+        runAnalysis();
+
+        async function runPrediction() {
+            const btn = document.getElementById('predictBtn');
+            btn.disabled = true;
+            btn.innerHTML = '⏳ 预测中...';
+            document.getElementById('statusText').textContent = '正在进行衰减趋势预测...';
+
+            try {
+                const params = {
+                    target_factor: 'exposure_uniformity',
+                    history_hours: 24,
+                    predict_hours: parseInt(document.getElementById('predictHours').value),
+                    alert_threshold: parseFloat(document.getElementById('alertThreshold').value),
+                    use_simulated_data: true
+                };
+
+                const response = await fetch(`${API_BASE}/predict`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(params)
+                });
+
+                if (!response.ok) throw new Error('预测失败');
+                const data = await response.json();
+
+                currentPredictionData = data;
+                renderPredictionChart(data);
+                showPredictionAlert(data);
+
+                document.getElementById('statusText').textContent = '预测完成';
+            } catch (error) {
+                console.error('Prediction failed:', error);
+                alert('预测失败: ' + error.message);
+                document.getElementById('statusText').textContent = '预测失败';
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '🔮 衰减预测';
+            }
+        }
+
+        function renderPredictionChart(predictionData) {
+            const targetFactor = 'exposure_uniformity';
+            const historical = predictionData.historical_values;
+            const predicted = predictionData.predicted_values;
+            const lower = predictionData.lower_bound;
+            const upper = predictionData.upper_bound;
+            const threshold = predictionData.alert_threshold;
+
+            const allValues = [...historical, ...predicted];
+            const normalized = normalize(allValues);
+            const histNormalized = normalized.slice(0, historical.length);
+            const predNormalized = normalized.slice(historical.length);
+            const thresholdNormalized = (threshold - Math.min(...allValues)) / (Math.max(...allValues) - Math.min(...allValues));
+
+            const histLabels = historical.map((_, i) => `H-${historical.length - i}`);
+            const predLabels = predicted.map((_, i) => `P+${i + 1}`);
+            const allLabels = [...histLabels, ...predLabels];
+
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'cross' }
+                },
+                legend: {
+                    data: ['历史数据', '预测值', '置信区间', '安全阈值'],
+                    textStyle: { color: '#9ca3af' },
+                    top: 0
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    top: '12%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: allLabels,
+                    axisLabel: { color: '#9ca3af', interval: Math.floor(allLabels.length / 10) }
+                },
+                yAxis: {
+                    type: 'value',
+                    axisLabel: { color: '#9ca3af' },
+                    name: '标准化值',
+                    nameTextStyle: { color: '#9ca3af' }
+                },
+                series: [
+                    {
+                        name: '历史数据',
+                        type: 'line',
+                        data: histNormalized,
+                        smooth: true,
+                        lineStyle: { width: 2, color: '#00d4ff' },
+                        showSymbol: false,
+                        areaStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: 'rgba(0, 212, 255, 0.3)' },
+                                { offset: 1, color: 'rgba(0, 212, 255, 0.05)' }
+                            ])
+                        }
+                    },
+                    {
+                        name: '预测值',
+                        type: 'line',
+                        data: new Array(historical.length - 1).concat([histNormalized[historical.length - 1]]).concat(predNormalized),
+                        smooth: true,
+                        lineStyle: { width: 3, color: '#ef4444', type: 'dashed' },
+                        showSymbol: false,
+                        itemStyle: { color: '#ef4444' }
+                    },
+                    {
+                        name: '置信区间',
+                        type: 'line',
+                        data: new Array(historical.length).concat(upper.map((v, i) => {
+                            const min = Math.min(...allValues);
+                            const max = Math.max(...allValues);
+                            return (v - min) / (max - min);
+                        })),
+                        lineStyle: { width: 0 },
+                        showSymbol: false,
+                        stack: 'confidence'
+                    },
+                    {
+                        name: '置信区间下限',
+                        type: 'line',
+                        data: new Array(historical.length).concat(lower.map((v, i) => {
+                            const min = Math.min(...allValues);
+                            const max = Math.max(...allValues);
+                            const upperVal = (upper[i] - min) / (max - min);
+                            const lowerVal = (v - min) / (max - min);
+                            return upperVal - lowerVal;
+                        })),
+                        lineStyle: { width: 0 },
+                        showSymbol: false,
+                        stack: 'confidence',
+                        areaStyle: {
+                            color: 'rgba(239, 68, 68, 0.2)'
+                        }
+                    },
+                    {
+                        name: '安全阈值',
+                        type: 'line',
+                        data: new Array(allLabels.length).fill(thresholdNormalized),
+                        lineStyle: { width: 2, color: '#f59e0b', type: 'dotted' },
+                        showSymbol: false,
+                        markLine: {
+                            silent: true,
+                            data: [{
+                                yAxis: thresholdNormalized,
+                                lineStyle: { color: '#f59e0b', type: 'dotted', width: 2 },
+                                label: { formatter: '安全阈值', color: '#f59e0b', position: 'end' }
+                            }]
+                        }
+                    }
+                ]
+            };
+
+            trendChart.setOption(option);
+        }
+
+        function showPredictionAlert(data) {
+            const panel = document.getElementById('predictionAlertPanel');
+            const content = document.getElementById('predictionAlertContent');
+
+            if (data.is_alert) {
+                panel.style.display = 'block';
+                const maxPred = Math.max(...data.predicted_values);
+                content.innerHTML = `
+                    <div class="alert-item">
+                        <span class="alert-factor">预测最大值</span>
+                        <span class="alert-value">${maxPred.toFixed(2)}</span>
+                    </div>
+                    <div class="alert-item">
+                        <span class="alert-factor">安全阈值</span>
+                        <span class="alert-value">${data.alert_threshold}</span>
+                    </div>
+                    <div class="alert-item">
+                        <span class="alert-factor">超出量</span>
+                        <span class="alert-value">${(maxPred - data.alert_threshold).toFixed(2)}</span>
+                    </div>
+                    <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(239, 68, 68, 0.2); color: #fca5a5;">
+                        ${data.alert_message || '光路衰减风险预警！'}
+                    </div>
+                `;
+            } else {
+                panel.style.display = 'none';
+            }
+        }
+
+        function clearPredictionAlert() {
+            document.getElementById('predictionAlertPanel').style.display = 'none';
+            fetch(`${API_BASE}/alerts/clear`, { method: 'POST' });
+        }
+
+        function connectSSE() {
+            if (sseEventSource) {
+                sseEventSource.close();
+            }
+
+            try {
+                sseEventSource = new EventSource(`${API_BASE}/alerts/stream`);
+
+                sseEventSource.onmessage = function(event) {
+                    try {
+                        const data = JSON.parse(event.data);
+                        if (data.type === 'alert' && data.data) {
+                            console.log('收到预警:', data.data);
+                            showSSEAlert(data.data);
+                        }
+                    } catch (e) {
+                        console.error('SSE 消息解析失败:', e);
+                    }
+                };
+
+                sseEventSource.onerror = function(error) {
+                    console.error('SSE 连接错误:', error);
+                    setTimeout(connectSSE, 5000);
+                };
+
+                console.log('SSE 连接已建立');
+            } catch (e) {
+                console.error('SSE 连接失败:', e);
+            }
+        }
+
+        function showSSEAlert(alertData) {
+            const panel = document.getElementById('predictionAlertPanel');
+            const content = document.getElementById('predictionAlertContent');
+
+            panel.style.display = 'block';
+            content.innerHTML = `
+                <div class="alert-item">
+                    <span class="alert-factor">预警时间</span>
+                    <span class="alert-value">${new Date(alertData.timestamp).toLocaleString()}</span>
+                </div>
+                <div class="alert-item">
+                    <span class="alert-factor">预测最大值</span>
+                    <span class="alert-value">${alertData.predicted_max?.toFixed(2)}</span>
+                </div>
+                <div class="alert-item">
+                    <span class="alert-factor">安全阈值</span>
+                    <span class="alert-value">${alertData.threshold}</span>
+                </div>
+                <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(239, 68, 68, 0.2); color: #fca5a5;">
+                    ${alertData.message}
+                </div>
+            `;
+
+            panel.style.animation = 'none';
+            panel.offsetHeight;
+            panel.style.animation = 'pulse 0.5s ease-in-out 3';
+        }
+    </script>
+</body>
+</html>
